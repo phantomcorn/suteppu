@@ -22,8 +22,11 @@
   const Z0 = 0.9;        // eye sits this far behind the centre of the player's tile
   const NEAR = 0.35;
   let camX = 0, camZ = 0;
-  const F = () => H * 0.55;
-  const HY = () => H * 0.12;   // horizon line
+  const SEE_AHEAD = 3;                       // rows of floor visible beyond the player's own tile
+  const CUT_D = SEE_AHEAD + 0.5 + Z0;        // camera distance of the sharp far edge
+  const F = () => Math.min(H * 0.8, W * 0.45);   // width-limited so the three lit tiles stay inside narrow windows
+  const CUT_Y = () => H * 0.14;              // screen row of the far edge
+  const HY = () => CUT_Y() - CAM_H * F() / CUT_D;   // horizon, pitched above the top of the screen
   function project(x, z, h) {
     const d = Math.max(NEAR, z - camZ + Z0);
     return { x: W / 2 + (x - camX) * F() / d, y: HY() + (CAM_H - (h || 0)) * F() / d, s: F() / d };
@@ -54,18 +57,18 @@
   // ---- World ----
   function drawStation() {
     const L = S.level, d = L.data;
-    const sky = ctx.createLinearGradient(0, 0, 0, HY() + 40);
-    sky.addColorStop(0, '#20242c'); sky.addColorStop(1, '#3a404c');
-    ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = '#15171c'; ctx.fillRect(0, HY(), W, H); // grout: "the line" between tiles
+    ctx.fillStyle = '#0d0e12'; ctx.fillRect(0, 0, W, H);
+    ctx.save();
+    ctx.beginPath(); ctx.rect(0, CUT_Y(), W, H); ctx.clip();   // sharp cutoff: nothing drawn beyond the last visible row
+    ctx.fillStyle = '#15171c'; ctx.fillRect(0, 0, W, H); // grout: "the line" between tiles
 
-    const half = d.cols / 2, zFar = camZ + 12;
+    const half = d.cols / 2, zFar = camZ + SEE_AHEAD + 1;
     // Side walls/platform edges beyond the grid.
     quad(-half - 6, camZ - 1, -half, zFar, '#2b2f38');
     quad(half, camZ - 1, half + 6, zFar, '#2b2f38');
 
     const reach = new Map(L.reachable().map(t => [t.row * 100 + t.col, t]));
-    const rFrom = Math.max(0, Math.floor(camZ) - 1), rTo = Math.min(d.rows - 1, Math.ceil(camZ) + 10);
+    const rFrom = Math.max(0, Math.floor(camZ) - 1), rTo = Math.min(d.rows - 1, Math.ceil(camZ) + SEE_AHEAD + 1);
     for (let r = rTo; r >= rFrom; r--) {
       for (let c = 0; c < d.cols; c++) {
         const x = colX(c), g = 0.05;
@@ -80,7 +83,8 @@
         if (isReach || inCone) drawLetter(d.tiles[r][c], x, r, isReach ? 1 : 0.35);
       }
     }
-    drawTrain(d);
+    ctx.restore();
+    if (d.goalRow - camZ <= SEE_AHEAD) drawTrain(d);
   }
 
   // Letter printed flat on the floor: squash vertically by the tile's projected aspect.
@@ -126,6 +130,7 @@
     // Telegraph: footprint on each committed next tile.
     for (const { p } of list) {
       if (p.nextRow === p.row && p.nextCol === p.col) continue;
+      if (p.nextRow - camZ > SEE_AHEAD + 0.5) continue;              // beyond the cut
       const x = colX(p.nextCol), z = p.nextRow;
       for (const dx of [-0.12, 0.12]) {
         const a = project(x + dx, z), w = a.s * 0.09;
@@ -134,7 +139,7 @@
       }
     }
     for (const { i, r, c } of list) {
-      if (r - camZ + Z0 < NEAR + 0.2) continue;
+      if (r - camZ + Z0 < NEAR + 0.2 || r - camZ > SEE_AHEAD + 0.5) continue;
       const x = colX(c);
       const feet = project(x, r, 0), hip = project(x, r, 0.85), shoulder = project(x, r, 1.45), head = project(x, r, 1.62);
       const w = feet.s;
