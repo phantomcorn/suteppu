@@ -1,0 +1,244 @@
+{
+ "version": 1,
+ "coordinates": "row 0 = start row at the bottom of the screen, rows increase toward the train; col 0 = leftmost",
+ "levels": [
+  {
+   "id": 1,
+   "name": "Platform 1: Morning Rush",
+   "cols": 5,
+   "rows": 12,
+   "startCol": 2,
+   "startRow": 0,
+   "goalRow": 11,
+   "stepTimerSec": 3.0,
+   "passengerTickSec": 1.2,
+   "passengerStayChance": 0.4,
+   "passengers": [
+    {
+     "row": 9,
+     "col": 2
+    },
+    {
+     "row": 2,
+     "col": 4
+    },
+    {
+     "row": 7,
+     "col": 2
+    }
+   ],
+   "referenceRoute": [
+    2,
+    1,
+    1,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0
+   ],
+   "tiles": [
+    "FLJFL",
+    "JSKAD",
+    "ALJFK",
+    "KSALJ",
+    "AJFDS",
+    "SKAJL",
+    "ADLSD",
+    "JFAKF",
+    "KSLDA",
+    "DAFSK",
+    "FLKJF",
+    "JSFAS"
+   ]
+  },
+  {
+   "id": 2,
+   "name": "Platform 2: Transfer Hall",
+   "cols": 5,
+   "rows": 18,
+   "startCol": 2,
+   "startRow": 0,
+   "goalRow": 17,
+   "stepTimerSec": 2.6,
+   "passengerTickSec": 1.0,
+   "passengerStayChance": 0.3,
+   "passengers": [
+    {
+     "row": 5,
+     "col": 2
+    },
+    {
+     "row": 4,
+     "col": 4
+    },
+    {
+     "row": 7,
+     "col": 1
+    },
+    {
+     "row": 12,
+     "col": 0
+    },
+    {
+     "row": 2,
+     "col": 3
+    },
+    {
+     "row": 7,
+     "col": 4
+    }
+   ],
+   "referenceRoute": [
+    2,
+    2,
+    1,
+    1,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    2,
+    1,
+    2,
+    3,
+    3,
+    3,
+    3
+   ],
+   "tiles": [
+    "DFAEK",
+    "SHGDL",
+    "JAEJF",
+    "DSLAH",
+    "EHGDJ",
+    "GLJAH",
+    "ADGEJ",
+    "ELJSK",
+    "HSAFL",
+    "FJKDA",
+    "LHFSL",
+    "DSAJD",
+    "EKLEG",
+    "SHGSA",
+    "DLEJG",
+    "ASFHS",
+    "FLGKD",
+    "ASEFJ"
+   ]
+  },
+  {
+   "id": 3,
+   "name": "Platform 3: Rush Hour",
+   "cols": 6,
+   "rows": 24,
+   "startCol": 3,
+   "startRow": 0,
+   "goalRow": 23,
+   "stepTimerSec": 2.2,
+   "passengerTickSec": 0.9,
+   "passengerStayChance": 0.25,
+   "passengers": [
+    {
+     "row": 16,
+     "col": 0
+    },
+    {
+     "row": 2,
+     "col": 4
+    },
+    {
+     "row": 8,
+     "col": 4
+    },
+    {
+     "row": 9,
+     "col": 5
+    },
+    {
+     "row": 5,
+     "col": 2
+    },
+    {
+     "row": 13,
+     "col": 0
+    },
+    {
+     "row": 17,
+     "col": 2
+    },
+    {
+     "row": 2,
+     "col": 5
+    },
+    {
+     "row": 2,
+     "col": 0
+    },
+    {
+     "row": 21,
+     "col": 2
+    }
+   ],
+   "referenceRoute": [
+    3,
+    3,
+    2,
+    1,
+    1,
+    2,
+    1,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    1,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0
+   ],
+   "tiles": [
+    "EDWFOG",
+    "KULDWU",
+    "EHWKGS",
+    "GJLUAR",
+    "EORWJO",
+    "GUHLIW",
+    "FSOAHU",
+    "GURSWI",
+    "FLGHAL",
+    "WJDWSU",
+    "AHORLO",
+    "SDIHAJ",
+    "GHFOWK",
+    "EKIHEL",
+    "IOGKSA",
+    "KJIHWO",
+    "FAULKR",
+    "HORDUE",
+    "KASERG",
+    "GJLGKU",
+    "EIKJAI",
+    "JHDSUR",
+    "EGUEDI",
+    "RHOJUH"
+   ]
+  }
+ ]
+}

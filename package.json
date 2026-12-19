@@ -1,0 +1,17 @@
+{
+  "name": "station-steps",
+  "version": "0.1.0",
+  "description": "First-person train-station stepping game",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "env -u ELECTRON_RUN_AS_NODE electron .",
+    "test": "node test/engine.test.js",
+    "selftest": "env -u ELECTRON_RUN_AS_NODE electron . --selftest",
+    "package": "electron-packager . \"Station Steps\" --platform=darwin --arch=arm64 --out=dist --overwrite --ignore=\"^/(test/engine.test.js|test-output|dist)(/|$)\""
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.1",
+    "electron": "^45.8.2"
+  }
+}
