@@ -16,7 +16,7 @@ ipcMain.handle('levels', () =>
 function createWindow() {
   const win = new BrowserWindow({
     width: 1280, height: 800, minWidth: 800, minHeight: 500,
-    title: 'Station Steps',
+    title: 'Suteppu',
     backgroundColor: '#111111',
     show: !SELFTEST,
     webPreferences: {
@@ -31,7 +31,7 @@ function createWindow() {
   win.loadFile(path.join(__dirname, 'src', 'index.html'), { query });
   if (SELFTEST) {
     // Screenshots/report go to --out=DIR, else test-output/ (or the temp folder inside a packaged app).
-    const out = arg('out') || (app.isPackaged ? path.join(app.getPath('temp'), 'station-steps-selftest')
+    const out = arg('out') || (app.isPackaged ? path.join(app.getPath('temp'), 'suteppu-selftest')
       : path.join(__dirname, 'test-output'));
     setTimeout(() => { console.log('FAIL selftest timed out'); app.exit(2); }, 5 * 60 * 1000);
     require('./test/selftest')(win, out).then(code => app.exit(code), (e) => { console.log('FAIL', e); app.exit(1); });

@@ -1,4 +1,4 @@
-# Station Steps (prototype)
+# Suteppu (prototype)
 
 First-person train-station stepping game. Electron around a 2D canvas; placeholder shapes, no sound yet.
 Rules: Pathwright's rules spec v1; levels: `levels/levels.json` (copy of Pathwright's file).
@@ -6,9 +6,9 @@ Rules: Pathwright's rules spec v1; levels: `levels/levels.json` (copy of Pathwri
 ## Run
     npm install        # once
     npm start          # play (dev)
-    npm run package    # builds dist/Station Steps-darwin-arm64/Station Steps.app
+    npm run package    # builds dist/Suteppu-darwin-arm64/Suteppu.app
 
-Flags (dev: `npx electron . --seed=5`, app: `open "Station Steps.app" --args --seed=5`):
+Flags (dev: `npx electron . --seed=5`, app: `open "Suteppu.app" --args --seed=5`):
 `--seed=N` fixes the passenger seed, `--level=N` starts at level N, `--selftest` plays through and quits.
 
 ## Tests
