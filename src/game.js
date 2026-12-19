@@ -17,30 +17,31 @@
   window.addEventListener('resize', resize);
   resize();
 
-  // ---- Camera: pinhole looking along the route, eye above the floor ----
-  const CAM_H = 1.6;     // eye height in tiles
-  const Z0 = 0.9;        // eye sits this far behind the centre of the player's tile
-  const NEAR = 0.35;
-  let camX = 0, camZ = 0;
-  const SEE_AHEAD = 3;                       // rows of floor visible beyond the player's own tile
-  const CUT_D = SEE_AHEAD + 0.5 + Z0;        // camera distance of the sharp far edge
-  const F = () => Math.min(H * 0.8, W * 0.45);   // width-limited so the three lit tiles stay inside narrow windows
-  const CUT_Y = () => H * 0.14;              // screen row of the far edge
-  const HY = () => CUT_Y() - CAM_H * F() / CUT_D;   // horizon, pitched above the top of the screen
-  function project(x, z, h) {
-    const d = Math.max(NEAR, z - camZ + Z0);
-    return { x: W / 2 + (x - camX) * F() / d, y: HY() + (CAM_H - (h || 0)) * F() / d, s: F() / d };
+  // ---- Camera: straight down onto the floor (no perspective), following the player ----
+  const SEE_AHEAD = 3;          // rows visible beyond the player's own tile
+  const HUD_H = 72;             // top band kept clear for the progress bar and Row / Attempt text
+  const BELOW = 0.8;            // the player's tile centre sits this many tiles above the bottom edge
+  let T = 0, PY = 0, CUT_Y = 0; // tile size in px, player tile centre y, sharp far edge y
+  function layout() {
+    T = Math.min((H - HUD_H) / (SEE_AHEAD + 0.5 + BELOW), W * 0.28);
+    PY = H - BELOW * T;
+    CUT_Y = PY - (SEE_AHEAD + 0.5) * T;
   }
+  let camX = 0, camZ = 0;
+  const sx = (x) => W / 2 + (x - camX) * T;   // x across the floor
+  const sy = (z) => PY - (z - camZ) * T;      // z along the route, ahead is up the screen
 
   let S = null, clock = 0, last = 0;
   const colX = (c) => c - (S.level.data.cols - 1) / 2;
   const ease = (t) => t < 0 ? 0 : t > 1 ? 1 : t * t * (3 - 2 * t);
 
-  function quad(x0, z0, x1, z1, fill) {
-    const a = project(x0, z0), b = project(x1, z0), c = project(x1, z1), d = project(x0, z1);
-    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.lineTo(c.x, c.y); ctx.lineTo(d.x, d.y);
-    ctx.closePath(); ctx.fillStyle = fill; ctx.fill();
+  // World-space rectangle on the floor.
+  function rect(x0, z0, x1, z1, fill) {
+    ctx.fillStyle = fill;
+    ctx.fillRect(sx(x0), sy(z1), (x1 - x0) * T, (z1 - z0) * T);
   }
+  // Sharp cutoff: nothing in the world is drawn beyond the last visible row.
+  function clipToView() { ctx.save(); ctx.beginPath(); ctx.rect(0, CUT_Y, W, H - CUT_Y); ctx.clip(); }
 
   function updateCamera() {
     const L = S.level;
@@ -51,127 +52,116 @@
       x = colX(L.lastStep.fromCol) + (colX(L.col) - colX(L.lastStep.fromCol)) * t;
     }
     if (S.state === 'fail' && S.fail.cause === 'timer') z += 0.5 * ease((clock - S.fail.at) / 150); // lurch
-    camZ = z; camX = x;
+    // Centre the grid when it fits the window; otherwise follow the player, stopping 0.2 tile past the grid edge.
+    const lim = Math.max(0, L.data.cols / 2 + 0.2 - W / (2 * T));
+    camZ = z; camX = Math.max(-lim, Math.min(lim, x));
   }
 
   // ---- World ----
+  const visibleRows = (d) => [Math.max(0, Math.floor(camZ) - 2), Math.min(d.rows - 1, Math.ceil(camZ) + SEE_AHEAD + 1)];
+  const reachSet = (L) => new Set(S.state === 'play' ? L.reachable().map(t => t.row * 100 + t.col) : []);
+
   function drawStation() {
-    const L = S.level, d = L.data;
-    ctx.fillStyle = '#0d0e12'; ctx.fillRect(0, 0, W, H);
-    ctx.save();
-    ctx.beginPath(); ctx.rect(0, CUT_Y(), W, H); ctx.clip();   // sharp cutoff: nothing drawn beyond the last visible row
-    ctx.fillStyle = '#15171c'; ctx.fillRect(0, 0, W, H); // grout: "the line" between tiles
-
-    const half = d.cols / 2, zFar = camZ + SEE_AHEAD + 1;
-    // Side walls/platform edges beyond the grid.
-    quad(-half - 6, camZ - 1, -half, zFar, '#2b2f38');
-    quad(half, camZ - 1, half + 6, zFar, '#2b2f38');
-
-    const reach = new Map(L.reachable().map(t => [t.row * 100 + t.col, t]));
-    const rFrom = Math.max(0, Math.floor(camZ) - 1), rTo = Math.min(d.rows - 1, Math.ceil(camZ) + SEE_AHEAD + 1);
-    for (let r = rTo; r >= rFrom; r--) {
+    const L = S.level, d = L.data, half = d.cols / 2;
+    ctx.fillStyle = '#0d0e12'; ctx.fillRect(0, 0, W, H);              // flat dark beyond the cut
+    clipToView();
+    ctx.fillStyle = '#2b2f38'; ctx.fillRect(0, CUT_Y, W, H - CUT_Y);    // platform beside the grid
+    rect(-half, -0.5, half, d.rows - 0.5, '#15171c');                  // grout: "the line" between tiles
+    const reach = reachSet(L), [rFrom, rTo] = visibleRows(d), g = 0.05;
+    for (let r = rFrom; r <= rTo; r++) {
       for (let c = 0; c < d.cols; c++) {
-        const x = colX(c), g = 0.05;
-        const isReach = S.state === 'play' && reach.has(r * 100 + c);
-        const ahead = r - L.row;
-        const inCone = ahead >= 2 && ahead <= 3 && Math.abs(c - L.col) <= ahead;
+        const x = colX(c);
         let fill = (r + c) % 2 ? '#8b8f97' : '#81858d';
         if (r === d.goalRow) fill = '#c9a72c';            // platform edge / train doors
-        if (isReach) fill = '#f1ead2';
-        quad(x - 0.5 + g, r - 0.5 + g, x + 0.5 - g, r + 0.5 - g, fill);
-        if (r === d.goalRow) quad(x - 0.5 + g, r + 0.3, x + 0.5 - g, r + 0.5 - g, '#f2d23d');
-        if (isReach || inCone) drawLetter(d.tiles[r][c], x, r, isReach ? 1 : 0.35);
+        if (reach.has(r * 100 + c)) fill = '#f1ead2';
+        rect(x - 0.5 + g, r - 0.5 + g, x + 0.5 - g, r + 0.5 - g, fill);
+        if (r === d.goalRow) rect(x - 0.5 + g, r + 0.3, x + 0.5 - g, r + 0.5 - g, '#f2d23d');
+      }
+    }
+    drawTrain(d);
+    ctx.restore();
+  }
+
+  // Letters lie flat and upright on the tiles; drawn after passengers so nobody hides one.
+  function drawLetters() {
+    const L = S.level, d = L.data, reach = reachSet(L), [rFrom, rTo] = visibleRows(d);
+    clipToView();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+    ctx.font = `bold ${Math.round(T * 0.62)}px -apple-system, Helvetica, Arial, sans-serif`;
+    for (let r = rFrom; r <= rTo; r++) {
+      for (let c = 0; c < d.cols; c++) {
+        const ahead = r - L.row, isReach = reach.has(r * 100 + c);
+        const inCone = ahead >= 2 && ahead <= 3 && Math.abs(c - L.col) <= ahead;
+        if (!isReach && !inCone) continue;
+        const x = sx(colX(c)), y = sy(r) + T * 0.03;
+        if (isReach) {
+          ctx.lineWidth = T * 0.06; ctx.strokeStyle = '#f1ead2';     // keeps it readable over a passenger
+          ctx.strokeText(d.tiles[r][c], x, y);
+          ctx.fillStyle = '#111';
+        } else {
+          ctx.globalAlpha = 0.35; ctx.fillStyle = '#e8e8e8';
+        }
+        ctx.fillText(d.tiles[r][c], x, y);
+        ctx.globalAlpha = 1;
       }
     }
     ctx.restore();
-    if (d.goalRow - camZ <= SEE_AHEAD) drawTrain(d);
   }
 
-  // Letter printed flat on the floor: squash vertically by the tile's projected aspect.
-  function drawLetter(letter, x, z, alpha) {
-    const front = project(x, z - 0.5), back = project(x, z + 0.5), mid = project(x, z);
-    const h = front.y - back.y, w = mid.s;
-    if (h < 3) return;
-    ctx.save();
-    ctx.translate(mid.x, mid.y);
-    ctx.scale(1, h / w);
-    ctx.globalAlpha = alpha;
-    ctx.fillStyle = alpha === 1 ? '#111' : '#e8e8e8';
-    ctx.font = `bold ${Math.round(w * 0.72)}px -apple-system, Helvetica, Arial, sans-serif`;
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(letter, 0, w * 0.04);
-    ctx.restore();
-  }
-
+  // Seen from above: the roof of the train waiting past the goal row.
   function drawTrain(d) {
-    const z = d.goalRow + 0.9, half = d.cols / 2 + 3;
-    const top = project(-half, z, 3.2), bot = project(half, z, 0);
-    ctx.fillStyle = '#1f5fa8'; ctx.fillRect(top.x, top.y, bot.x - top.x, bot.y - top.y);
-    ctx.fillStyle = '#e44'; const stripe = project(-half, z, 1.1);
-    ctx.fillRect(top.x, stripe.y, bot.x - top.x, Math.max(2, top.s * 0.12));
-    for (let c = 0; c < d.cols; c += 2) {                 // doors
-      const a = project(colX(c) - 0.4, z, 2.2), b = project(colX(c) + 0.4, z, 0);
-      ctx.fillStyle = '#cfd8e3'; ctx.fillRect(a.x, a.y, b.x - a.x, b.y - a.y);
-      ctx.fillStyle = '#7fa6cf'; ctx.fillRect(a.x + (b.x - a.x) * 0.15, a.y + (b.y - a.y) * 0.1, (b.x - a.x) * 0.7, (b.y - a.y) * 0.35);
-    }
-    const label = project(0, z, 2.8);
+    const z0 = d.goalRow + 0.6, half = d.cols / 2 + 3;
+    rect(-half, z0, half, z0 + 2.6, '#1f5fa8');
+    rect(-half, z0 + 1.2, half, z0 + 1.38, '#e44');
+    for (let c = 0; c < d.cols; c += 2) rect(colX(c) - 0.4, z0, colX(c) + 0.4, z0 + 0.14, '#cfd8e3'); // doors
     ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.font = `bold ${Math.round(label.s * 0.35)}px -apple-system, Helvetica, sans-serif`;
-    ctx.fillText('TRAIN', label.x, label.y);
+    ctx.font = `bold ${Math.round(T * 0.32)}px -apple-system, Helvetica, sans-serif`;
+    ctx.fillText('TRAIN', sx(0), sy(z0 + 0.7));
   }
 
   const COATS = ['#b5482f', '#3f7a4a', '#6d4c9c', '#2f6f8f', '#9c7a2e', '#8f3f6a', '#4d5a6b', '#a3622d', '#3d8a85', '#7a2f2f'];
   function drawPassengers() {
     const L = S.level;
     const t = S.state === 'play' ? ease((clock - L.tickStart) / L.tickMs) : 0;
-    const list = L.passengers.map((p, i) => ({
-      i, p, r: p.row + (p.nextRow - p.row) * t, c: p.col + (p.nextCol - p.col) * t,
-    })).sort((a, b) => b.r - a.r);
-    // Telegraph: footprint on each committed next tile.
-    for (const { p } of list) {
+    clipToView();
+    // Telegraph: footprints on each committed next tile.
+    ctx.fillStyle = 'rgba(200,40,40,0.45)';
+    for (const p of L.passengers) {
       if (p.nextRow === p.row && p.nextCol === p.col) continue;
-      if (p.nextRow - camZ > SEE_AHEAD + 0.5) continue;              // beyond the cut
-      const x = colX(p.nextCol), z = p.nextRow;
       for (const dx of [-0.12, 0.12]) {
-        const a = project(x + dx, z), w = a.s * 0.09;
-        ctx.fillStyle = 'rgba(200,40,40,0.45)';
-        ctx.beginPath(); ctx.ellipse(a.x, a.y, w, w * 0.6, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(sx(colX(p.nextCol) + dx), sy(p.nextRow), T * 0.07, T * 0.11, 0, 0, Math.PI * 2); ctx.fill();
       }
     }
-    for (const { i, r, c } of list) {
-      if (r - camZ + Z0 < NEAR + 0.2 || r - camZ > SEE_AHEAD + 0.5) continue;
-      const x = colX(c);
-      const feet = project(x, r, 0), hip = project(x, r, 0.85), shoulder = project(x, r, 1.45), head = project(x, r, 1.62);
-      const w = feet.s;
+    // Head and shoulders from above.
+    L.passengers.forEach((p, i) => {
+      const x = sx(colX(p.col + (p.nextCol - p.col) * t)), y = sy(p.row + (p.nextRow - p.row) * t);
       ctx.fillStyle = 'rgba(0,0,0,0.3)';
-      ctx.beginPath(); ctx.ellipse(feet.x, feet.y, w * 0.3, w * 0.1, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#2a2a33';                                       // legs
-      ctx.fillRect(feet.x - w * 0.16, hip.y, w * 0.12, feet.y - hip.y);
-      ctx.fillRect(feet.x + w * 0.04, hip.y, w * 0.12, feet.y - hip.y);
-      ctx.fillStyle = COATS[i % COATS.length];                          // body
-      ctx.fillRect(feet.x - w * 0.24, shoulder.y, w * 0.48, hip.y - shoulder.y + w * 0.05);
-      ctx.fillStyle = '#e0b48f';                                       // head
-      ctx.beginPath(); ctx.arc(head.x, head.y, w * 0.13, 0, Math.PI * 2); ctx.fill();
-    }
+      ctx.beginPath(); ctx.ellipse(x + T * 0.04, y + T * 0.05, T * 0.3, T * 0.18, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = COATS[i % COATS.length];
+      ctx.beginPath(); ctx.ellipse(x, y, T * 0.27, T * 0.14, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#3b2b22';
+      ctx.beginPath(); ctx.arc(x, y, T * 0.11, 0, Math.PI * 2); ctx.fill();
+    });
+    ctx.restore();
   }
 
-  // ---- The player's shoes ----
-  function shoe(cx, baseY, w, len, lift) {
-    const y = baseY - lift * H * 0.07, s = 1 - lift * 0.18;
+  // ---- The player's shoes, seen from above on the player's own tile ----
+  function shoe(cx, cy, w, len, lift) {
+    const s = 1 + lift * 0.18;                                          // a lifted foot is nearer the eye
     const sw = w * s, sl = len * s;
     ctx.save();
-    ctx.translate(cx, y);
-    ctx.fillStyle = 'rgba(0,0,0,0.35)';                                 // shadow
-    ctx.beginPath(); ctx.ellipse(0, lift * H * 0.07 - sl * 0.45, sw * 0.55, sl * 0.5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.translate(cx, cy);
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';                                 // shadow, falls away as the foot lifts
+    ctx.beginPath(); ctx.ellipse(lift * T * 0.05, lift * T * 0.07, w * 0.6, len * 0.55, 0, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#f4f4f4';                                          // sole
-    roundRect(-sw / 2, -sl, sw, sl, sw * 0.5); ctx.fill();
+    roundRect(-sw / 2, -sl / 2, sw, sl, sw * 0.5); ctx.fill();
     ctx.fillStyle = '#c0392b';                                          // upper
-    roundRect(-sw / 2 + sw * 0.07, -sl + sw * 0.06, sw * 0.86, sl * 0.95, sw * 0.45); ctx.fill();
+    roundRect(-sw / 2 + sw * 0.1, -sl / 2 + sw * 0.1, sw * 0.8, sl - sw * 0.2, sw * 0.4); ctx.fill();
     ctx.fillStyle = '#ededed';                                          // toe cap
-    ctx.beginPath(); ctx.ellipse(0, -sl + sw * 0.32, sw * 0.36, sw * 0.26, 0, Math.PI, 0); ctx.fill();
-    ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(2, sw * 0.04);   // laces
+    ctx.beginPath(); ctx.ellipse(0, -sl / 2 + sw * 0.34, sw * 0.32, sw * 0.24, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(1.5, sw * 0.05); // laces
     for (let k = 0; k < 4; k++) {
-      const ly = -sl * 0.62 + k * sl * 0.09;
+      const ly = -sl * 0.1 + k * sl * 0.09;
       ctx.beginPath(); ctx.moveTo(-sw * 0.18, ly); ctx.lineTo(sw * 0.18, ly); ctx.stroke();
     }
     ctx.restore();
@@ -192,9 +182,9 @@
       }
     }
     if (S.state === 'fail' && S.fail.cause === 'timer') liftL = liftR = 0.3 * Math.sin(Math.min(1, (clock - S.fail.at) / 200) * Math.PI);
-    const w = Math.min(W * 0.11, H * 0.17), len = H * 0.26, baseY = H * 1.02;
-    shoe(W / 2 - w * 0.75, baseY, w, len, liftL);
-    shoe(W / 2 + w * 0.75, baseY, w, len, liftR);
+    const w = T * 0.2, len = T * 0.46;
+    shoe(W / 2 - w * 0.8, PY, w, len, liftL);
+    shoe(W / 2 + w * 0.8, PY, w, len, liftR);
   }
 
   // ---- HUD ----
@@ -278,9 +268,11 @@
     if (!S.paused) clock += dt;
     S.update(clock);
     S.events.length = 0; // no sound yet; events are the hook for Beeper's sound.js
+    layout();
     updateCamera();
     drawStation();
     drawPassengers();
+    drawLetters();
     drawShoes();
     widestBanner = 0;
     drawHUD();
