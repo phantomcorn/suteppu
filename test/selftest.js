@@ -14,10 +14,9 @@ module.exports = async function selftest(win, out) {
     wc.sendInputEvent({ type: 'keyUp', keyCode: k });
   };
   const shot = async (name) => fs.writeFileSync(path.join(out, name + '.png'), (await wc.capturePage()).toPNG());
-  // Any green progress-bar fill in the first 24 px of the bar?
-  const greenInProgressBar = async (W) => {
-    const bx = Math.round((W - Math.min(W * 0.6, 640)) / 2);
-    const img = await wc.capturePage({ x: bx, y: 18, width: 24, height: 12 });
+  // Any green progress-bar fill in the first 24 px of the full-width bar along the top edge?
+  const greenInProgressBar = async () => {
+    const img = await wc.capturePage({ x: 0, y: 0, width: 24, height: 6 });
     const px = img.toBitmap();                                      // BGRA
     for (let i = 0; i < px.length; i += 4) if (px[i + 1] > 170 && px[i + 2] < 120 && px[i] < 150) return true;
     return false;
@@ -35,7 +34,7 @@ module.exports = async function selftest(win, out) {
     check('game loop runs', a && b && b.clock > a.clock, { from: a && a.clock, to: b && b.clock });
     await shot('01-start');
     check('starts on level 1, row 0, timer not started', b.index === 0 && b.row === 0 && !b.timerStarted && b.state === 'play', b);
-    check('progress bar is empty at 0%', !(await greenInProgressBar(b.width)));
+    check('progress bar is empty at 0%', !(await greenInProgressBar()));
 
     await sleep(4000);
     a = await st();
@@ -67,7 +66,7 @@ module.exports = async function selftest(win, out) {
     check('R while paused restarts and resumes', !a.paused && a.row === 0 && a.state === 'play', a);
 
     // Play all three levels.
-    const shots = { l1mid: false, win: false, l2: false, l3: false };
+    const shots = { l1mid: false, train: false, win: false, l2: false, l3: false };
     const t0 = Date.now();
     let s = await st();
     const failsBefore = s.totalFails;
@@ -77,6 +76,7 @@ module.exports = async function selftest(win, out) {
       await sleep(70);
       s = await st();
       if (!shots.l1mid && s.index === 0 && s.row === 4) { shots.l1mid = true; await shot('05-level1-midway'); }
+      if (!shots.train && s.index === 0 && s.row === 8) { shots.train = true; await shot('05b-level1-train-ahead'); }
       if (!shots.win && s.state === 'win') {
         shots.win = true; await shot('06-boarded');
         key('Escape'); key('R'); await sleep(100);                  // QA bug 2: must not replay level 1
@@ -102,7 +102,7 @@ module.exports = async function selftest(win, out) {
     await shot('10-narrow-start');
     check('start banner fits a tall, narrow window', a.height > a.width && a.widestBanner > 0 && a.widestBanner <= a.width * 0.92 + 1,
       { width: a.width, height: a.height, widestBanner: Math.round(a.widestBanner) });
-    check('progress bar is empty at 0% (narrow window)', !(await greenInProgressBar(a.width)));
+    check('progress bar is empty at 0% (narrow window)', !(await greenInProgressBar()));
     win.setContentSize(1280, 800);
   } catch (e) {
     check('selftest crashed', false, String(e && e.stack || e));
